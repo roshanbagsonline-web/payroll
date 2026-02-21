@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Payroll Manager</title>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/lucide-react@0.468.0/dist/umd/lucide-react.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @media print { .no-print { display: none !important; } .print-only { display: block !important; } }
+    .print-only { display: none; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    @keyframes scaleIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    .animate-fade-in { animation: fadeIn 0.3s ease-out; }
+    .animate-scale-in { animation: scaleIn 0.2s ease-out; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  </style>
+</head>
+<body class="bg-slate-950">
+<div id="root"></div>
+<script type="text/babel" data-presets="react,typescript">
+const { useState, useEffect, useMemo, useRef, useCallback } = React;
+const {
+  Users, Search, Trash2, Edit, Plus, Save, X, Check,
+  Bell, LogOut, Settings, Building2, Calendar, CreditCard,
+  FileText, ChevronLeft, ChevronRight, Printer, Download,
+  Upload, RefreshCw, Eye, Play, Loader2, Calculator,
+  ShieldCheck, Mail, Key, User, Briefcase, IndianRupee,
+  ArrowLeftRight, Clock, CheckCircle, UserPlus, UserX,
+  Filter, Database, FileSpreadsheet, Star, Zap, TrendingUp,
+  Send, BarChart2, PieChart, AlertCircle, Ban,
+  Terminal, Copy, Server, Image, Type, RotateCcw,
+  DollarSign, Sparkles, CalendarCheck, CalendarDays,
+  Lock, Unlock, ShieldAlert, Building, Info, Percent,
+  History, Wallet, Fingerprint, CalendarRange, Settings2,
+  ArrowDownLeft, ArrowUpRight, SlidersHorizontal, Phone,
+  UserCog, XCircle, Shield, Bot, ChartBar
+} = LucideReact;
+
+const SUPER_ADMIN_EMAIL = 'superadmin@roshan.com';
+const ADMIN_EMAIL = 'admin@roshan.com';
+const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbyafzxxlRgOZ3rugCrO3ML-Dz0sYsL32DzO1kqfO3efAUQXDrjtZ0fByLpzaQjkNgolAA/exec';
+const DEPARTMENTS = ['ENGINEERING','HR','SALES','MARKETING','FINANCE','OPERATIONS'];
+const INDIAN_STATES = ["ANDHRA PRADESH","ARUNACHAL PRADESH","ASSAM","BIHAR","CHHATTISGARH","GOA","GUJARAT","HARYANA","HIMACHAL PRADESH","JHARKHAND","KARNATAKA","KERALA","MADHYA PRADESH","MAHARASHTRA","MANIPUR","MEGHALAYA","MIZORAM","NAGALAND","ODISHA","PUNJAB","RAJASTHAN","SIKKIM","TAMIL NADU","TELANGANA","TRIPURA","UTTAR PRADESH","UTTARAKHAND","WEST BENGAL","ANDAMAN AND NICOBAR ISLANDS","CHANDIGARH","DADRA AND NAGAR HAVELI AND DAMAN AND DIU","DELHI","JAMMU AND KASHMIR","LADAKH","LAKSHADWEEP","PUDUCHERRY"];
+const INDIAN_BANKS = ["STATE BANK OF INDIA","HDFC BANK","ICICI BANK","AXIS BANK","KOTAK MAHINDRA BANK","BANK OF BARODA","PUNJAB NATIONAL BANK","CANARA BANK","UNION BANK OF INDIA","IDBI BANK","YES BANK","INDUSIND BANK","CENTRAL BANK OF INDIA","INDIAN BANK","UCO BANK","BANK OF INDIA","IDFC FIRST BANK","STANDARD CHARTERED BANK","HSBC","CITIBANK"];
+const INITIAL_HOLIDAYS = ["RAMZAN","BAKRID","MILADINABI","DIWALI","PONGAL","REPUBLIC DAY","MAY 1ST DAY","INDEPENDENCE DAY","GANDI JAYANTHI"];
+const DEFAULT_PERMISSIONS = {
+  ADMIN: ['DASHBOARD','EMPLOYEES','TRANSFERS','ATTENDANCE','OT_MANAGEMENT','PAYROLL','ADVANCES','REPORTS','AI_ASSISTANT'],
+  BRANCH: ['DASHBOARD','EMPLOYEES','ATTENDANCE','OT_MANAGEMENT','ADVANCES','REPORTS']
+};
+const NAV_ITEMS = [
+  { id: 'DASHBOARD', label: 'Dashboard', icon: BarChart2 },
+  { id: 'COMPANIES', label: 'Companies', icon: Building2 },
+  { id: 'EMPLOYEES', label: 'Employees', icon: Users },
+  { id: 'TRANSFERS', label: 'Transfers', icon: ArrowLeftRight },
+  { id: 'ATTENDANCE', label: 'Attendance', icon: CalendarDays },
+  { id: 'OT_MANAGEMENT', label: 'OT Setup', icon: CalendarCheck },
+  { id: 'PAYROLL', label: 'Payroll Run', icon: DollarSign },
+  { id: 'ADVANCES', label: 'Salary Advance', icon: CreditCard },
+  { id: 'REPORTS', label: 'Reports', icon: FileText },
+  { id: 'AI_ASSISTANT', label: 'AI Assistant', icon: Sparkles },
+  { id: 'SETTINGS', label: 'Settings', icon: Settings },
+];
+
+const Storage = {
+  getPayrollRates: () => ({
+    epf: Number(localStorage.getItem('roshan_epf_rate')) || 8.4,
+    esi: Number(localStorage.getItem('roshan_esi_rate')) || 0.75,
+    epfCap: Number(localStorage.getItem('roshan_epf_cap')) || 1800,
+    esiLimit: Number(localStorage.getItem('roshan_esi_limit')) || 21000
+  }),
+  savePayrollRates: (epf, esi, epfCap, esiLimit) => {
+    localStorage.setItem('roshan_epf_rate', epf.toString());
+    localStorage.setItem('roshan_esi_rate', esi.toString());
+    localStorage.setItem('roshan_epf_cap', epfCap.toString());
+    localStorage.setItem('roshan_esi_limit', esiLimit.toString());
+  },
+  getGlobalBranding: () => {
+    const rawLogo = localStorage.getItem('roshan_global_logo');
+    const sanitizedLogo = (rawLogo && rawLogo !== 'null' && rawLogo.startsWith('data:image')) ? rawLogo.trim() : null;
+    return { name: localStorage.getItem('roshan_global_name') || 'ROSHAN', logo: sanitizedLogo };
+  },
+  saveGlobalBranding: (name, logo) => {
+    localStorage.setItem('roshan_global_name', name.trim().toUpperCase());
+    if (logo && logo.startsWith('data:image')) localStorage.setItem('roshan_global_logo', logo.trim());
+    else localStorage.removeItem('roshan_global_logo');
+  },
+  getScriptUrl: () => localStorage.getItem('roshan_script_url') || DEFAULT_API_URL || '',
+  saveScriptUrl: (url) => localStorage.setItem('roshan_script_url', (url || '').trim()),
+  getPermissions: () => { const s = localStorage.getItem('roshan_permissions'); return s ? JSON.parse(s) : DEFAULT_PERMISSIONS; },
+  savePermissions: (perms) => localStorage.setItem('roshan_permissions', JSON.stringify(perms)),
+  getNotifications: () => { const d = localStorage.getItem('roshan_notifications'); return d ? JSON.parse(d) : []; },
+  setNotifications: (n) => localStorage.setItem('roshan_notifications', JSON.stringify(n)),
+  clearAllNotifications: () => localStorage.setItem('roshan_notifications', JSON.stringify([])),
+  saveNotification: async (n) => {
+    const notifications = Storage.getNotifications();
+    const idx = notifications.findIndex(x => x.id === n.id);
+    if (idx >= 0) notifications[idx] = n; else notifications.unshift(n);
+    if (notifications.length > 100) notifications.pop();
+    localStorage.setItem('roshan_notifications', JSON.stringify(notifications));
+  },
+  markNotificationRead: (id) => {
+    const notifications = Storage.getNotifications();
+    const target = notifications.find(n => n.id === id);
+    if (target) { target.isRead = true; localStorage.setItem('roshan_notifications', JSON.stringify(notifications)); }
+  },
+  syncToCloud: async (action, data) => {
+    const url = Storage.getScriptUrl();
+    if (!url) return;
+    try { await fetch(url, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ action, data }) }); } catch(e) {}
+  },
+  getCompanies: () => { const d = localStorage.getItem('roshan_companies'); return d ? JSON.parse(d) : []; },
+  setCompanies: (c) => localStorage.setItem('roshan_companies', JSON.stringify(c)),
+  saveCompany: async (company) => {
+    const companies = Storage.getCompanies();
+    const idx = companies.findIndex(c => c.id === company.id);
+    if (idx >= 0) companies[idx] = company; else companies.push(company);
+    Storage.setCompanies(companies);
+    await Storage.syncToCloud('SAVE_COMPANY', company);
+  },
+  deleteCompany: (id) => { Storage.setCompanies(Storage.getCompanies().filter(x => x.id !== id)); },
+  getChangeRequests: () => { const d = localStorage.getItem('roshan_change_requests'); return d ? JSON.parse(d) : []; },
+  getEmployees: () => {
+    const d = localStorage.getItem('roshan_employees');
+    const emps = d ? JSON.parse(d) : [];
+    const reqs = Storage.getChangeRequests();
+    return emps.map(e => ({ ...e, hasPendingChange: reqs.some(r => r.employeeId === e.id && r.status === 'PENDING') }));
+  },
+  setEmployees: (e) => localStorage.setItem('roshan_employees', JSON.stringify(e)),
+  saveEmployee: async (employee) => {
+    const employees = Storage.getEmployees();
+    const idx = employees.findIndex(e => e.id === employee.id);
+    if (idx >= 0) employees[idx] = employee; else employees.push(employee);
+    Storage.setEmployees(employees);
+    await Storage.syncToCloud('SAVE_EMPLOYEE', employee);
+  },
+  deleteEmployee: (id) => { Storage.setEmployees(Storage.getEmployees().filter(e => e.id !== id)); },
+  getPayslips: () => { const d = localStorage.getItem('roshan_payslips'); return d ? JSON.parse(d) : []; },
+  savePayslip: async (payslip) => {
+    const payslips = Storage.getPayslips();
+    const idx = payslips.findIndex(p => p.id === payslip.id);
+    if (idx >= 0) payslips[idx] = payslip; else payslips.push(payslip);
+    localStorage.setItem('roshan_payslips', JSON.stringify(payslips));
+    await Storage.syncToCloud('SAVE_PAYSLIP', payslip);
+  },
+  getAdvances: () => { const d = localStorage.getItem('roshan_advances'); return d ? JSON.parse(d) : []; },
+  saveAdvance: async (advance) => {
+    const advances = Storage.getAdvances();
+    const idx = advances.findIndex(a => a.id === advance.id);
+    if (idx >= 0) advances[idx] = advance; else advances.push(advance);
+    localStorage.setItem('roshan_advances', JSON.stringify(advances));
+    await Storage.syncToCloud('SAVE_ADVANCE', advance);
+  },
+  getOTRecords: () => { const d = localStorage.getItem('roshan_ot_records'); return d ? JSON.parse(d) : []; },
+  saveOTRecord: async (record) => {
+    const records = Storage.getOTRecords();
+    const idx = records.findIndex(r => r.id === record.id);
+    if (idx >= 0) records[idx] = record; else records.push(record);
+    localStorage.setItem('roshan_ot_records', JSON.stringify(records));
+  },
+  getHolidays: () => { const d = localStorage.getItem('roshan_holidays'); return d ? JSON.parse(d) : INITIAL_HOLIDAYS.map((name,i)=>({id:`h${i}`,name,date:'',paid:true})); },
+  setHolidays: (h) => localStorage.setItem('roshan_holidays', JSON.stringify(h)),
+  getAttendanceLogs: () => { const d = localStorage.getItem('roshan_attendance_logs'); return d ? JSON.parse(d) : []; },
+  setAttendanceLogs: (logs) => localStorage.setItem('roshan_attendance_logs', JSON.stringify(logs)),
+  getMonthlyAttendance: () => { const d = localStorage.getItem('roshan_monthly_attendance'); return d ? JSON.parse(d) : []; },
+  setMonthlyAttendance: (s) => localStorage.setItem('roshan_monthly_attendance', JSON.stringify(s)),
+  saveMonthlyAttendance: async (summary) => {
+    const summaries = Storage.getMonthlyAttendance();
+    const idx = summaries.findIndex(s => s.id === summary.id);
+    if (idx >= 0) summaries[idx] = summary; else summaries.push(summary);
+    Storage.setMonthlyAttendance(summaries);
+  },
+  exportFullBackup: () => {
+    const keys = ['roshan_employees','roshan_companies','roshan_payslips','roshan_advances','roshan_ot_records','roshan_holidays','roshan_script_url','roshan_attendance_logs','roshan_monthly_attendance','roshan_change_requests','roshan_permissions','roshan_global_name','roshan_global_logo','roshan_notifications','roshan_epf_rate','roshan_esi_rate','roshan_epf_cap','roshan_esi_limit'];
+    const backup = {};
+    keys.forEach(key => { const d = localStorage.getItem(key); if(d) try { backup[key] = JSON.parse(d); } catch { backup[key] = d; } });
+    return backup;
+  },
+  importFullBackup: (backupData) => {
+    Object.entries(backupData).forEach(([key, value]) => {
+      if(key.startsWith('roshan_') && value !== null) localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+    });
+  }
+};
+
+const PayrollService = {
+  calculateSalaryStructure: (basicSalary, workingDays) => {
+    const workingSalary = Math.round((basicSalary / 30) * workingDays);
+    return { basic: basicSalary, workingSalary, grossEarnings: workingSalary };
+  },
+  calculateDeductions: (workingSalary, employee, advanceReceived = 0) => {
+    const rates = Storage.getPayrollRates();
+    let epf = 0;
+    if (employee.epfActivate === 'YES') epf = Math.min(rates.epfCap, Math.round(workingSalary * (rates.epf / 100)));
+    let esi = 0;
+    if (employee.esiActivate === 'YES' && workingSalary <= rates.esiLimit) esi = Math.round(workingSalary * (rates.esi / 100));
+    return { epf, esi, advanceRecovery: advanceReceived, totalDeductions: epf + esi + advanceReceived };
+  },
+  generatePayslip: (employee, month, year, workingDays, advanceReceived = 0, otAmount = 0) => {
+    const structure = PayrollService.calculateSalaryStructure(employee.basicSalary, workingDays);
+    const grossWithOT = structure.grossEarnings + otAmount;
+    const deductions = PayrollService.calculateDeductions(grossWithOT, employee, advanceReceived);
+    const payslips = Storage.getPayslips();
+    const voucherNo = `SV/${String(new Date().getFullYear()).slice(2)}${String(new Date().getFullYear()+1).slice(2)}/${String(payslips.length+1).padStart(3,'0')}`;
+    return {
+      id: `pay_${employee.id}_${month}_${year}_${Date.now()}`,
+      voucherNo,
+      employeeId: employee.id,
+      employeeName: employee.name,
+      designation: employee.designation,
+      department: employee.department,
+      branch: employee.branch,
+      month, year,
+      generatedDate: new Date().toISOString(),
+      basicSalary: employee.basicSalary,
+      workingSalary: structure.grossEarnings,
+      otAmount,
+      grossEarnings: grossWithOT,
+      epf: deductions.epf,
+      esi: deductions.esi,
+      advanceRecovery: advanceReceived,
+      totalDeductions: deductions.totalDeductions,
+      netPay: grossWithOT - deductions.totalDeductions,
+      workingDays: 30,
+      paidDays: workingDays,
+      lopDays: 30 - workingDays
+    };
+  },
+  numberToWords: (num) => {
+    if (!num || num === 0) return 'Zero Only';
+    const a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+    const b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+    const convert = (n) => {
+      if (n < 20) return a[n];
+      if (n < 100) return b[Math.floor(n/10)] + (n%10 ? ' '+a[n%10] : '');
+      if (n < 1000) return a[Math.floor(n/100)] + ' Hundred' + (n%100 ? ' '+convert(n%100) : '');
+      if (n < 100000) return convert(Math.floor(n/1000)) + ' Thousand' + (n%1000 ? ' '+convert(n%1000) : '');
+      if (n < 10000000) return convert(Math.floor(n/100000)) + ' Lakh' + (n%100000 ? ' '+convert(n%100000) : '');
+      return convert(Math.floor(n/10000000)) + ' Crore' + (n%10000000 ? ' '+convert(n%10000000) : '');
+    };
+    return convert(Math.floor(num)) + ' Only';
+  }
+};
+
+// ---- UTILITY COMPONENTS ----
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const formatCurrency = (n) => `₹${(n||0).toLocaleString('en-IN')}`;
+const formatDate = (d) => d ? new Date(d).toLocaleDateString('en-IN') : 'N/A';
+
+function Toast({ message, type='success', onClose }) {
+  useEffect(() => { const t = setTimeout(onClose, 3000); return () => clearTimeout(t); }, []);
+  const colors = { success:'bg-teal-600', error:'bg-red-600', warning:'bg-amber-600', info:'bg-blue-600' };
+  return (
+    <div className={`fixed top-4 right-4 z-50 ${colors[type]} text-white px-4 py-3 rounded-lg shadow-xl flex items-center gap-3 animate-scale-in`}>
+      <span className="text-sm font-medium">{message}</span>
+      <button onClick={onClose}><X size={14}/></button>
+    </div>
+  );
+}
+
+function Modal({ title, children, onClose, size='md' }) {
+  const sizes = { sm:'max-w-sm', md:'max-w-lg', lg:'max-w-2xl', xl:'max-w-4xl', full:'max-w-6xl' };
+  return (
+    <div className="fixed inset-0 bg-black/70 z-40 flex items-center justify-center p-4" onClick={e => e.target===e.currentTarget && onClose()}>
+      <div className={`bg-slate-800 rounded-xl shadow-2xl w-full ${sizes[size]} max-h-[90vh] flex flex-col animate-scale-in`}>
+        <div className="flex items-center justify-between p-4 border-b border-slate-700">
+          <h2 className="text-white font-semibold text-lg">{title}</h2>
+          <button onClick={onClose} className="text-slate-400 hover:text-white transition-colors"><X size={20}/></button>
+        </div>
+        <div className="overflow-y-auto flex-1 p-4">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDialog({ message, onConfirm, onCancel }) {
+  return (
+    <div className="fixed inset-0 bg-black/70 z-50 flex items-center justify-center p-4">
+      <div className="bg-slate-800 rounded-xl p-6 max-w-sm w-full shadow-2xl animate-scale-in">
+        <AlertCircle className="text-amber-400 mx-auto mb-3" size={40}/>
+        <p className="text-white text-center mb-6">{message}</p>
+        <div className="flex gap-3">
+          <button onClick={onCancel} className="flex-1 px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 transition-colors">Cancel</button>
+          <button onClick={onConfirm} className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">Confirm</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function StatCard({ icon: Icon, label, value, color='teal', sub }) {
+  const colors = { teal:'from-teal-600 to-teal-700', blue:'from-blue-600 to-blue-700', purple:'from-purple-600 to-purple-700', amber:'from-amber-600 to-amber-700', rose:'from-rose-600 to-rose-700', green:'from-green-600 to-green-700' };
+  return (
+    <div className="bg-slate-800 rounded-xl p-4 border border-slate-700">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-slate-400 text-sm mb-1">{label}</p>
+          <p className="text-white text-2xl font-bold">{value}</p>
+          {sub && <p className="text-slate-500 text-xs mt-1">{sub}</p>}
+        </div>
+        <div className={`bg-gradient-to-br ${colors[color]} p-2.5 rounded-lg`}>
+          <Icon size={20} className="text-white"/>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function InputField({ label, type='text', value, onChange, placeholder, required, options, disabled, hint }) {
+  const cls = "w-full bg-slate-700 border border-slate-600 rounded-lg px-3 py-2 text-white text-sm placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500 disabled:opacity-50";
+  return (
+    <div>
+      {label && <label className="block text-slate-300 text-sm mb-1 font-medium">{label}{required && <span className="text-red-400 ml-1">*</span>}</label>}
+      {type === 'select' ? (
+        <select className={cls} value={value} onChange={e=>onChange(e.target.value)} disabled={disabled}>
+          <option value="">Select...</option>
+          {options?.map(o => typeof o === 'string' ? <option key={o} value={o}>{o}</option> : <option key={o.value} value={o.value}>{o.label}</option>)}
+        </select>
+      ) : type === 'textarea' ? (
+        <textarea className={cls} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} rows={3} disabled={disabled}/>
+      ) : (
+        <input className={cls} type={type} value={value} onChange={e=>onChange(e.target.value)} placeholder={placeholder} disabled={disabled}/>
+      )}
+      {hint && <p className="text-slate-500 text-xs mt-1">{hint}</p>}
+    </div>
+  );
+}
+
+// ---- LOGIN COMPONENT ----
+function Login({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const branding = Storage.getGlobalBranding();
+
+  const handleLogin = (e) => {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    setTimeout(() => {
+      const emailLower = email.toLowerCase().trim();
+      const companies = Storage.getCompanies();
+      const isSuperAdmin = emailLower === SUPER_ADMIN_EMAIL && password === 'superadmin123';
+      const isAdmin = emailLower === ADMIN_EMAIL && password === 'admin123';
+      const branch = companies.find(c => c.email?.toLowerCase() === emailLower);
+      if (isSuperAdmin) {
+        const user = { email: emailLower, role: 'SUPERADMIN', name: 'Super Admin', branchId: null };
+        localStorage.setItem('roshan_auth_user', JSON.stringify(user));
+        onLogin(user);
+      } else if (isAdmin) {
+        const user = { email: emailLower, role: 'ADMIN', name: 'Admin', branchId: null };
+        localStorage.setItem('roshan_auth_user', JSON.stringify(user));
+        onLogin(user);
+      } else if (branch && password === (branch.password || 'branch123')) {
+        const user = { email: emailLower, role: 'BRANCH', name: branch.name, branchId: branch.id };
+        localStorage.setItem('roshan_auth_user', JSON.stringify(user));
+        onLogin(user);
+      } else {
+        setError('Invalid email or password.');
+      }
+      setLoading(false);
+    }, 500);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 flex items-center justify-center p-4">
+      <div className="bg-slate-800 rounded-2xl shadow-2xl w-full max-w-md p-8 animate-scale-in border border-slate-700">
+        <div className="text-center mb-8">
+          {branding.logo ? <img src={branding.logo} alt="Logo" className="h-16 mx-auto mb-3 object-contain"/> : <div className="w-16 h-16 bg-teal-600 rounded-2xl flex items-center justify-center mx-auto mb-3"><DollarSign size={32} className="text-white"/></div>}
+          <h1 className="text-2xl font-bold text-white">{branding.name}</h1>
+          <p className="text-slate-400 text-sm mt-1">Payroll Management System</p>
+        </div>
+        <form onSubmit={handleLogin} className="space-y-4">
+          <div>
+            <label className="block text-slate-300 text-sm mb-1 font-medium">Email Address</label>
+            <div className="relative">
+              <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+              <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Enter your email" required className="w-full bg-slate-700 border border-slate-600 rounded-lg pl-9 pr-3 py-2.5 text-white text-sm placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"/>
+            </div>
+          </div>
+          <div>
+            <label className="block text-slate-300 text-sm mb-1 font-medium">Password</label>
+            <div className="relative">
+              <Key size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+              <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password" required className="w-full bg-slate-700 border border-slate-600 rounded-lg pl-9 pr-3 py-2.5 text-white text-sm placeholder-slate-400 focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"/>
+            </div>
+          </div>
+          {error && <div className="flex items-center gap-2 text-red-400 text-sm bg-red-900/20 border border-red-800 rounded-lg px-3 py-2"><AlertCircle size={14}/>{error}</div>}
+          <button type="submit" disabled={loading} className="w-full bg-teal-600 hover:bg-teal-700 text-white font-medium py-2.5 rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-60">
+            {loading ? <Loader2 size={16} className="animate-spin"/> : <ShieldCheck size={16}/>}
+            {loading ? 'Signing in...' : 'Sign In'}
+          </button>
+        </form>
+        <div className="mt-6 pt-4 border-t border-slate-700">
+          <p className="text-slate-500 text-xs text-center">Demo: superadmin@roshan.com / superadmin123</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- SIDEBAR ----
+function Sidebar({ currentUser, activePage, onNavigate, onLogout }) {
+  const branding = Storage.getGlobalBranding();
+  const isSuperAdmin = currentUser.role === 'SUPERADMIN';
+  const isAdmin = currentUser.role === 'ADMIN';
+  const perms = Storage.getPermissions();
+  const userPerms = isSuperAdmin ? [...NAV_ITEMS.map(n=>n.id),'COMPANIES','SETTINGS'] : (isAdmin ? [...(perms.ADMIN||DEFAULT_PERMISSIONS.ADMIN),'COMPANIES','SETTINGS'] : (perms.BRANCH||DEFAULT_PERMISSIONS.BRANCH));
+
+  return (
+    <div className="w-60 bg-slate-900 border-r border-slate-800 flex flex-col h-screen sticky top-0">
+      <div className="p-4 border-b border-slate-800">
+        <div className="flex items-center gap-3">
+          {branding.logo ? <img src={branding.logo} alt="" className="h-8 w-8 object-contain rounded"/> : <div className="w-8 h-8 bg-teal-600 rounded-lg flex items-center justify-center"><DollarSign size={16} className="text-white"/></div>}
+          <div>
+            <p className="text-white font-bold text-sm">{branding.name}</p>
+            <p className="text-slate-500 text-xs">Payroll Manager</p>
+          </div>
+        </div>
+      </div>
+      <nav className="flex-1 overflow-y-auto p-2">
+        {NAV_ITEMS.filter(item => userPerms.includes(item.id)).map(item => {
+          const Icon = item.icon;
+          const active = activePage === item.id;
+          return (
+            <button key={item.id} onClick={() => onNavigate(item.id)} className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg mb-0.5 transition-all text-sm font-medium ${active ? 'bg-teal-600 text-white' : 'text-slate-400 hover:bg-slate-800 hover:text-white'}`}>
+              <Icon size={16}/>
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+      <div className="p-3 border-t border-slate-800">
+        <div className="flex items-center gap-2 mb-2 px-1">
+          <div className="w-7 h-7 bg-teal-700 rounded-full flex items-center justify-center"><User size={14} className="text-white"/></div>
+          <div className="flex-1 min-w-0">
+            <p className="text-white text-xs font-medium truncate">{currentUser.name}</p>
+            <p className="text-slate-500 text-xs capitalize">{currentUser.role}</p>
+          </div>
+        </div>
+        <button onClick={onLogout} className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-slate-400 hover:text-red-400 hover:bg-slate-800 transition-colors text-sm">
+          <LogOut size={14}/>
+          <span>Sign Out</span>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+// ---- DASHBOARD ----
+function Dashboard({ currentUser }) {
+  const employees = Storage.getEmployees();
+  const companies = Storage.getCompanies();
+  const payslips = Storage.getPayslips();
+  const advances = Storage.getAdvances();
+  const notifications = Storage.getNotifications();
+
+  const myEmps = currentUser.role === 'BRANCH' ? employees.filter(e=>e.branch===currentUser.branchId) : employees;
+  const activeEmps = myEmps.filter(e=>e.status==='ACTIVE');
+  const thisMonth = new Date().getMonth()+1;
+  const thisYear = new Date().getFullYear();
+  const monthPayslips = payslips.filter(p=>p.month==thisMonth && p.year==thisYear);
+  const totalPayroll = monthPayslips.reduce((s,p)=>s+p.netPay,0);
+  const pendingAdvances = advances.filter(a=>a.status==='PENDING').length;
+  const unread = notifications.filter(n=>!n.isRead).length;
+
+  const recentPayslips = payslips.slice(-5).reverse();
+
+  return (
+    <div className="space-y-6 animate-fade-in">
+      <div>
+        <h1 className="text-2xl font-bold text-white">Dashboard</h1>
+        <p className="text-slate-400 text-sm mt-1">Welcome back, {currentUser.name}</p>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard icon={Users} label="Active Employees" value={activeEmps.length} color="teal" sub={`${myEmps.length} total`}/>
+        <StatCard icon={Building2} label="Branches" value={companies.length} color="blue"/>
+        <StatCard icon={DollarSign} label="This Month Payroll" value={formatCurrency(totalPayroll)} color="green" sub={`${monthPayslips.length} payslips`}/>
+        <StatCard icon={CreditCard} label="Pending Advances" value={pendingAdvances} color="amber"/>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
+          <h3 className="text-white font-semibold mb-4 flex items-center gap-2"><FileText size={16} className="text-teal-400"/>Recent Payslips</h3>
+          {recentPayslips.length === 0 ? <p className="text-slate-500 text-sm text-center py-4">No payslips generated yet</p> : (
+            <div className="space-y-2">
+              {recentPayslips.map(p => (
+                <div key={p.id} className="flex items-center justify-between py-2 border-b border-slate-700 last:border-0">
+                  <div>
+                    <p className="text-white text-sm font-medium">{p.employeeName}</p>
+                    <p className="text-slate-500 text-xs">{MONTHS[p.month-1]} {p.year}</p>
+                  </div>
+                  <span className="text-teal-400 font-medium text-sm">{formatCurrency(p.netPay)}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
+          <h3 className="text-white font-semibold mb-4 flex items-center gap-2"><Bell size={16} className="text-teal-400"/>Recent Notifications</h3>
+          {notifications.length === 0 ? <p className="text-slate-500 text-sm text-center py-4">No notifications</p> : (
+            <div className="space-y-2">
+              {notifications.slice(0,5).map(n => (
+                <div key={n.id} className={`flex items-start gap-3 py-2 border-b border-slate-700 last:border-0 ${!n.isRead ? 'opacity-100' : 'opacity-60'}`}>
+                  <div className={`w-2 h-2 rounded-full mt-1.5 flex-shrink-0 ${!n.isRead ? 'bg-teal-400' : 'bg-slate-600'}`}/>
+                  <div>
+                    <p className="text-white text-sm">{n.message}</p>
+                    <p className="text-slate-500 text-xs">{formatDate(n.createdAt)}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <div className="bg-slate-800 rounded-xl border border-slate-700 p-4">
+        <h3 className="text-white font-semibold mb-4 flex items-center gap-2"><TrendingUp size={16} className="text-teal-400"/>Department Summary</h3>
+        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {DEPARTMENTS.map(dept => {
+            const count = activeEmps.filter(e=>e.department===dept).length;
+            return (
+              <div key={dept} className="bg-slate-700 rounded-lg p-3">
+                <p className="text-slate-400 text-xs">{dept}</p>
+                <p className="text-white font-bold text-xl">{count}</p>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- COMPANY MANAGEMENT ----
+function CompanyManagement({ currentUser }) {
+  const [companies, setCompanies] = useState(Storage.getCompanies());
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [toast, setToast] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [search, setSearch] = useState('');
+  const [form, setForm] = useState({ id:'', name:'', email:'', password:'', phone:'', address:'', state:'', gst:'', pan:'', pf_number:'', esi_number:'' });
+
+  const showToast = (msg, type='success') => setToast({ msg, type });
+
+  const openNew = () => { setForm({ id:`br_${Date.now()}`, name:'', email:'', password:'branch123', phone:'', address:'', state:'', gst:'', pan:'', pf_number:'', esi_number:'' }); setEditing(null); setShowForm(true); };
+  const openEdit = (c) => { setForm({...c}); setEditing(c.id); setShowForm(true); };
+
+  const handleSave = async () => {
+    if (!form.name || !form.email) { showToast('Name and email are required','error'); return; }
+    await Storage.saveCompany(form);
+    setCompanies(Storage.getCompanies());
+    setShowForm(false);
+    showToast(editing ? 'Branch updated' : 'Branch created');
+  };
+
+  const handleDelete = (id) => {
+    setConfirm({ msg: 'Delete this branch? This cannot be undone.', action: () => { Storage.deleteCompany(id); setCompanies(Storage.getCompanies()); showToast('Branch deleted'); setConfirm(null); } });
+  };
+
+  const filtered = companies.filter(c => c.name?.toLowerCase().includes(search.toLowerCase()) || c.email?.toLowerCase().includes(search.toLowerCase()));
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+      {confirm && <ConfirmDialog message={confirm.msg} onConfirm={confirm.action} onCancel={()=>setConfirm(null)}/>}
+      <div className="flex items-center justify-between">
+        <div><h1 className="text-2xl font-bold text-white">Companies & Branches</h1><p className="text-slate-400 text-sm mt-1">{companies.length} branches configured</p></div>
+        <button onClick={openNew} className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"><Plus size={16}/>Add Branch</button>
+      </div>
+      <div className="relative">
+        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+        <input className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-white text-sm placeholder-slate-400 focus:outline-none focus:border-teal-500" placeholder="Search branches..." value={search} onChange={e=>setSearch(e.target.value)}/>
+      </div>
+      {filtered.length === 0 ? (
+        <div className="text-center py-16 text-slate-500"><Building2 size={48} className="mx-auto mb-3 opacity-30"/><p>No branches found</p></div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filtered.map(c => (
+            <div key={c.id} className="bg-slate-800 border border-slate-700 rounded-xl p-4 hover:border-slate-600 transition-colors">
+              <div className="flex items-start justify-between mb-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-9 h-9 bg-teal-700 rounded-lg flex items-center justify-center"><Building size={16} className="text-white"/></div>
+                  <div>
+                    <p className="text-white font-semibold text-sm">{c.name}</p>
+                    <p className="text-slate-500 text-xs">{c.email}</p>
+                  </div>
+                </div>
+                <div className="flex gap-1">
+                  <button onClick={()=>openEdit(c)} className="p-1.5 text-slate-400 hover:text-teal-400 hover:bg-slate-700 rounded transition-colors"><Edit size={14}/></button>
+                  <button onClick={()=>handleDelete(c.id)} className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded transition-colors"><Trash2 size={14}/></button>
+                </div>
+              </div>
+              <div className="space-y-1 text-xs text-slate-500">
+                {c.phone && <p><span className="text-slate-400">Phone:</span> {c.phone}</p>}
+                {c.state && <p><span className="text-slate-400">State:</span> {c.state}</p>}
+                {c.gst && <p><span className="text-slate-400">GST:</span> {c.gst}</p>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      {showForm && (
+        <Modal title={editing ? 'Edit Branch' : 'New Branch'} onClose={()=>setShowForm(false)} size="lg">
+          <div className="grid grid-cols-2 gap-4">
+            <InputField label="Branch Name" value={form.name} onChange={v=>setForm(f=>({...f,name:v}))} required/>
+            <InputField label="Email" type="email" value={form.email} onChange={v=>setForm(f=>({...f,email:v}))} required/>
+            <InputField label="Password" value={form.password} onChange={v=>setForm(f=>({...f,password:v}))}/>
+            <InputField label="Phone" value={form.phone} onChange={v=>setForm(f=>({...f,phone:v}))}/>
+            <InputField label="State" type="select" value={form.state} onChange={v=>setForm(f=>({...f,state:v}))} options={INDIAN_STATES}/>
+            <InputField label="GST Number" value={form.gst} onChange={v=>setForm(f=>({...f,gst:v}))}/>
+            <InputField label="PAN Number" value={form.pan} onChange={v=>setForm(f=>({...f,pan:v}))}/>
+            <InputField label="PF Number" value={form.pf_number} onChange={v=>setForm(f=>({...f,pf_number:v}))}/>
+            <InputField label="ESI Number" value={form.esi_number} onChange={v=>setForm(f=>({...f,esi_number:v}))}/>
+            <div className="col-span-2"><InputField label="Address" type="textarea" value={form.address} onChange={v=>setForm(f=>({...f,address:v}))}/></div>
+          </div>
+          <div className="flex justify-end gap-3 mt-4">
+            <button onClick={()=>setShowForm(false)} className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 text-sm">Cancel</button>
+            <button onClick={handleSave} className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm flex items-center gap-2"><Save size={14}/>Save Branch</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+
+
+// ---- EMPLOYEE FORM ----
+function EmployeeForm({ employee, onSave, onCancel, companies, currentUser }) {
+  const isNew = !employee?.id;
+  const [form, setForm] = useState(employee || {
+    id: `emp_${Date.now()}`, name:'', empCode:'', designation:'', department:'', branch: currentUser.branchId||'',
+    basicSalary:0, doj:'', status:'ACTIVE', phone:'', email:'', address:'', state:'',
+    bankName:'', accountNo:'', ifsc:'', panNo:'', aadharNo:'',
+    epfActivate:'NO', esiActivate:'NO', epfNo:'', esiNo:'', pfNo:''
+  });
+  const f = (key) => (v) => setForm(p=>({...p,[key]:v}));
+
+  const branchOptions = companies.map(c=>({value:c.id,label:c.name}));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h3 className="text-white font-semibold text-base mb-4 flex items-center gap-2 border-b border-slate-700 pb-2"><User size={16} className="text-teal-400"/>Personal Information</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <InputField label="Full Name" value={form.name} onChange={f('name')} required/>
+          <InputField label="Employee Code" value={form.empCode} onChange={f('empCode')}/>
+          <InputField label="Designation" value={form.designation} onChange={f('designation')}/>
+          <InputField label="Department" type="select" value={form.department} onChange={f('department')} options={DEPARTMENTS}/>
+          <InputField label="Branch" type="select" value={form.branch} onChange={f('branch')} options={branchOptions} disabled={currentUser.role==='BRANCH'}/>
+          <InputField label="Date of Joining" type="date" value={form.doj} onChange={f('doj')}/>
+          <InputField label="Status" type="select" value={form.status} onChange={f('status')} options={['ACTIVE','INACTIVE','TERMINATED']}/>
+          <InputField label="Phone" value={form.phone} onChange={f('phone')}/>
+          <InputField label="Email" type="email" value={form.email} onChange={f('email')}/>
+          <InputField label="State" type="select" value={form.state} onChange={f('state')} options={INDIAN_STATES}/>
+          <div className="col-span-2"><InputField label="Address" type="textarea" value={form.address} onChange={f('address')}/></div>
+        </div>
+      </div>
+      <div>
+        <h3 className="text-white font-semibold text-base mb-4 flex items-center gap-2 border-b border-slate-700 pb-2"><IndianRupee size={16} className="text-teal-400"/>Salary & Bank Details</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <InputField label="Basic Salary (₹)" type="number" value={form.basicSalary} onChange={v=>f('basicSalary')(Number(v))} required/>
+          <InputField label="Bank Name" type="select" value={form.bankName} onChange={f('bankName')} options={INDIAN_BANKS}/>
+          <InputField label="Account Number" value={form.accountNo} onChange={f('accountNo')}/>
+          <InputField label="IFSC Code" value={form.ifsc} onChange={f('ifsc')}/>
+          <InputField label="PAN Number" value={form.panNo} onChange={f('panNo')}/>
+          <InputField label="Aadhar Number" value={form.aadharNo} onChange={f('aadharNo')}/>
+        </div>
+      </div>
+      <div>
+        <h3 className="text-white font-semibold text-base mb-4 flex items-center gap-2 border-b border-slate-700 pb-2"><ShieldCheck size={16} className="text-teal-400"/>Statutory Details</h3>
+        <div className="grid grid-cols-2 gap-4">
+          <InputField label="EPF Activate" type="select" value={form.epfActivate} onChange={f('epfActivate')} options={['YES','NO']}/>
+          <InputField label="EPF Number" value={form.epfNo} onChange={f('epfNo')}/>
+          <InputField label="ESI Activate" type="select" value={form.esiActivate} onChange={f('esiActivate')} options={['YES','NO']}/>
+          <InputField label="ESI Number" value={form.esiNo} onChange={f('esiNo')}/>
+          <InputField label="PF Number" value={form.pfNo} onChange={f('pfNo')}/>
+        </div>
+      </div>
+      <div className="flex justify-end gap-3 pt-2 border-t border-slate-700">
+        <button onClick={onCancel} className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 text-sm">Cancel</button>
+        <button onClick={()=>onSave(form)} className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm flex items-center gap-2"><Save size={14}/>Save Employee</button>
+      </div>
+    </div>
+  );
+}
+
+// ---- EMPLOYEE LIST ----
+function EmployeeList({ currentUser }) {
+  const [employees, setEmployees] = useState(Storage.getEmployees());
+  const [companies] = useState(Storage.getCompanies());
+  const [showForm, setShowForm] = useState(false);
+  const [editEmp, setEditEmp] = useState(null);
+  const [search, setSearch] = useState('');
+  const [filterBranch, setFilterBranch] = useState('');
+  const [filterDept, setFilterDept] = useState('');
+  const [filterStatus, setFilterStatus] = useState('ACTIVE');
+  const [toast, setToast] = useState(null);
+  const [confirm, setConfirm] = useState(null);
+  const [viewEmp, setViewEmp] = useState(null);
+
+  const showToast = (msg, type='success') => setToast({msg,type});
+
+  const refresh = () => setEmployees(Storage.getEmployees());
+
+  const filtered = useMemo(() => {
+    let list = currentUser.role === 'BRANCH' ? employees.filter(e=>e.branch===currentUser.branchId) : employees;
+    if (search) list = list.filter(e => e.name?.toLowerCase().includes(search.toLowerCase()) || e.empCode?.toLowerCase().includes(search.toLowerCase()));
+    if (filterBranch) list = list.filter(e=>e.branch===filterBranch);
+    if (filterDept) list = list.filter(e=>e.department===filterDept);
+    if (filterStatus) list = list.filter(e=>e.status===filterStatus);
+    return list;
+  }, [employees, search, filterBranch, filterDept, filterStatus, currentUser]);
+
+  const handleSave = async (form) => {
+    if (!form.name) { showToast('Name is required','error'); return; }
+    await Storage.saveEmployee(form);
+    refresh();
+    setShowForm(false);
+    setEditEmp(null);
+    showToast(editEmp ? 'Employee updated' : 'Employee added');
+  };
+
+  const handleDelete = (id) => {
+    setConfirm({ msg:'Delete this employee?', action: () => { Storage.deleteEmployee(id); refresh(); showToast('Employee deleted'); setConfirm(null); } });
+  };
+
+  const exportCSV = () => {
+    const headers = ['Emp Code','Name','Designation','Department','Branch','Basic Salary','Status','Phone','Email','Bank','Account No','IFSC','PAN','Aadhar','EPF','ESI'];
+    const rows = filtered.map(e => {
+      const branch = companies.find(c=>c.id===e.branch);
+      return [e.empCode,e.name,e.designation,e.department,branch?.name||'',e.basicSalary,e.status,e.phone,e.email,e.bankName,e.accountNo,e.ifsc,e.panNo,e.aadharNo,e.epfActivate,e.esiActivate];
+    });
+    const csv = [headers,...rows].map(r=>r.map(v=>`"${v||''}"`).join(',')).join('\n');
+    const blob = new Blob([csv], {type:'text/csv'});
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'employees.csv'; a.click();
+    showToast('CSV exported');
+  };
+
+  const getBranchName = (id) => companies.find(c=>c.id===id)?.name || 'N/A';
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+      {confirm && <ConfirmDialog message={confirm.msg} onConfirm={confirm.action} onCancel={()=>setConfirm(null)}/>}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div><h1 className="text-2xl font-bold text-white">Employees</h1><p className="text-slate-400 text-sm mt-1">{filtered.length} employees shown</p></div>
+        <div className="flex gap-2 flex-wrap">
+          <button onClick={exportCSV} className="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-sm transition-colors"><FileSpreadsheet size={14}/>CSV</button>
+          <button onClick={()=>{setEditEmp(null);setShowForm(true);}} className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"><Plus size={16}/>Add Employee</button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <div className="relative flex-1 min-w-48">
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"/>
+          <input className="w-full bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-3 py-2 text-white text-sm placeholder-slate-400 focus:outline-none focus:border-teal-500" placeholder="Search employees..." value={search} onChange={e=>setSearch(e.target.value)}/>
+        </div>
+        {currentUser.role !== 'BRANCH' && (
+          <select className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500" value={filterBranch} onChange={e=>setFilterBranch(e.target.value)}>
+            <option value="">All Branches</option>
+            {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        )}
+        <select className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500" value={filterDept} onChange={e=>setFilterDept(e.target.value)}>
+          <option value="">All Depts</option>
+          {DEPARTMENTS.map(d=><option key={d} value={d}>{d}</option>)}
+        </select>
+        <select className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500" value={filterStatus} onChange={e=>setFilterStatus(e.target.value)}>
+          <option value="">All Status</option>
+          <option value="ACTIVE">Active</option>
+          <option value="INACTIVE">Inactive</option>
+          <option value="TERMINATED">Terminated</option>
+        </select>
+      </div>
+      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-slate-700 bg-slate-900">
+              <th className="text-left p-3 text-slate-400 font-medium">Employee</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Designation</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Branch</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Salary</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Status</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Actions</th>
+            </tr></thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr><td colSpan={6} className="text-center py-12 text-slate-500"><Users size={40} className="mx-auto mb-2 opacity-30"/><p>No employees found</p></td></tr>
+              ) : filtered.map(emp => (
+                <tr key={emp.id} className="border-b border-slate-700/50 hover:bg-slate-700/30 transition-colors">
+                  <td className="p-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 bg-teal-700 rounded-full flex items-center justify-center text-white text-xs font-bold">{emp.name?.charAt(0)?.toUpperCase()}</div>
+                      <div>
+                        <p className="text-white font-medium">{emp.name}</p>
+                        <p className="text-slate-500 text-xs">{emp.empCode||'No Code'}</p>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="p-3"><p className="text-slate-300">{emp.designation||'—'}</p><p className="text-slate-500 text-xs">{emp.department}</p></td>
+                  <td className="p-3 text-slate-300">{getBranchName(emp.branch)}</td>
+                  <td className="p-3 text-teal-400 font-medium">{formatCurrency(emp.basicSalary)}</td>
+                  <td className="p-3">
+                    <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${emp.status==='ACTIVE'?'bg-green-900/40 text-green-400':emp.status==='INACTIVE'?'bg-amber-900/40 text-amber-400':'bg-red-900/40 text-red-400'}`}>{emp.status}</span>
+                  </td>
+                  <td className="p-3">
+                    <div className="flex gap-1">
+                      <button onClick={()=>setViewEmp(emp)} className="p-1.5 text-slate-400 hover:text-blue-400 hover:bg-slate-700 rounded transition-colors"><Eye size={14}/></button>
+                      <button onClick={()=>{setEditEmp(emp);setShowForm(true);}} className="p-1.5 text-slate-400 hover:text-teal-400 hover:bg-slate-700 rounded transition-colors"><Edit size={14}/></button>
+                      <button onClick={()=>handleDelete(emp.id)} className="p-1.5 text-slate-400 hover:text-red-400 hover:bg-slate-700 rounded transition-colors"><Trash2 size={14}/></button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {showForm && (
+        <Modal title={editEmp ? 'Edit Employee' : 'Add Employee'} onClose={()=>{setShowForm(false);setEditEmp(null);}} size="xl">
+          <EmployeeForm employee={editEmp} onSave={handleSave} onCancel={()=>{setShowForm(false);setEditEmp(null);}} companies={companies} currentUser={currentUser}/>
+        </Modal>
+      )}
+      {viewEmp && (
+        <Modal title="Employee Details" onClose={()=>setViewEmp(null)} size="lg">
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 bg-teal-700 rounded-full flex items-center justify-center text-white text-2xl font-bold">{viewEmp.name?.charAt(0)}</div>
+              <div>
+                <h3 className="text-white text-xl font-bold">{viewEmp.name}</h3>
+                <p className="text-slate-400">{viewEmp.designation} - {viewEmp.department}</p>
+                <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${viewEmp.status==='ACTIVE'?'bg-green-900/40 text-green-400':'bg-red-900/40 text-red-400'}`}>{viewEmp.status}</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              {[['Employee Code',viewEmp.empCode],['Branch',getBranchName(viewEmp.branch)],['Phone',viewEmp.phone],['Email',viewEmp.email],['DOJ',formatDate(viewEmp.doj)],['Basic Salary',formatCurrency(viewEmp.basicSalary)],['Bank',viewEmp.bankName],['Account No',viewEmp.accountNo],['IFSC',viewEmp.ifsc],['PAN',viewEmp.panNo],['Aadhar',viewEmp.aadharNo],['EPF',viewEmp.epfActivate],['ESI',viewEmp.esiActivate]].map(([k,v])=>(
+                <div key={k} className="bg-slate-700 rounded-lg p-2.5">
+                  <p className="text-slate-400 text-xs">{k}</p>
+                  <p className="text-white font-medium">{v||'N/A'}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ---- TRANSFER MANAGEMENT ----
+function TransferManagement({ currentUser }) {
+  const [employees, setEmployees] = useState(Storage.getEmployees());
+  const [companies] = useState(Storage.getCompanies());
+  const [history, setHistory] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [form, setForm] = useState({ employeeId:'', fromBranch:'', toBranch:'', reason:'', date: new Date().toISOString().split('T')[0] });
+  const [toast, setToast] = useState(null);
+
+  useEffect(() => {
+    const logs = JSON.parse(localStorage.getItem('roshan_transfers') || '[]');
+    setHistory(logs);
+  }, []);
+
+  const handleTransfer = async () => {
+    if (!form.employeeId || !form.toBranch) { setToast({msg:'Select employee and target branch',type:'error'}); return; }
+    const emp = employees.find(e=>e.id===form.employeeId);
+    if (!emp) return;
+    const newLog = { id:`tr_${Date.now()}`, ...form, fromBranch: emp.branch, employeeName: emp.name, date: form.date||new Date().toISOString().split('T')[0] };
+    const logs = JSON.parse(localStorage.getItem('roshan_transfers') || '[]');
+    logs.unshift(newLog);
+    localStorage.setItem('roshan_transfers', JSON.stringify(logs));
+    await Storage.saveEmployee({...emp, branch: form.toBranch});
+    setEmployees(Storage.getEmployees());
+    setHistory(logs);
+    setShowForm(false);
+    setForm({ employeeId:'', fromBranch:'', toBranch:'', reason:'', date: new Date().toISOString().split('T')[0] });
+    setToast({msg:'Transfer completed successfully'});
+  };
+
+  const getBranchName = (id) => companies.find(c=>c.id===id)?.name || 'N/A';
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+      <div className="flex items-center justify-between">
+        <div><h1 className="text-2xl font-bold text-white">Employee Transfers</h1><p className="text-slate-400 text-sm mt-1">{history.length} transfers recorded</p></div>
+        <button onClick={()=>setShowForm(true)} className="flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors"><ArrowLeftRight size={16}/>New Transfer</button>
+      </div>
+      <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead><tr className="border-b border-slate-700 bg-slate-900">
+              <th className="text-left p-3 text-slate-400 font-medium">Employee</th>
+              <th className="text-left p-3 text-slate-400 font-medium">From Branch</th>
+              <th className="text-left p-3 text-slate-400 font-medium">To Branch</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Date</th>
+              <th className="text-left p-3 text-slate-400 font-medium">Reason</th>
+            </tr></thead>
+            <tbody>
+              {history.length === 0 ? (
+                <tr><td colSpan={5} className="text-center py-12 text-slate-500"><ArrowLeftRight size={40} className="mx-auto mb-2 opacity-30"/><p>No transfers recorded</p></td></tr>
+              ) : history.map(t => (
+                <tr key={t.id} className="border-b border-slate-700/50 hover:bg-slate-700/30">
+                  <td className="p-3 text-white font-medium">{t.employeeName}</td>
+                  <td className="p-3 text-slate-300">{getBranchName(t.fromBranch)}</td>
+                  <td className="p-3"><span className="text-teal-400">{getBranchName(t.toBranch)}</span></td>
+                  <td className="p-3 text-slate-300">{formatDate(t.date)}</td>
+                  <td className="p-3 text-slate-400">{t.reason||'—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {showForm && (
+        <Modal title="New Transfer" onClose={()=>setShowForm(false)}>
+          <div className="space-y-4">
+            <InputField label="Employee" type="select" value={form.employeeId} onChange={v=>setForm(f=>({...f,employeeId:v}))} options={employees.filter(e=>e.status==='ACTIVE').map(e=>({value:e.id,label:e.name}))} required/>
+            <InputField label="Transfer To Branch" type="select" value={form.toBranch} onChange={v=>setForm(f=>({...f,toBranch:v}))} options={companies.map(c=>({value:c.id,label:c.name}))} required/>
+            <InputField label="Transfer Date" type="date" value={form.date} onChange={v=>setForm(f=>({...f,date:v}))}/>
+            <InputField label="Reason" type="textarea" value={form.reason} onChange={v=>setForm(f=>({...f,reason:v}))}/>
+          </div>
+          <div className="flex justify-end gap-3 mt-4">
+            <button onClick={()=>setShowForm(false)} className="px-4 py-2 bg-slate-700 text-white rounded-lg hover:bg-slate-600 text-sm">Cancel</button>
+            <button onClick={handleTransfer} className="px-4 py-2 bg-teal-600 text-white rounded-lg hover:bg-teal-700 text-sm flex items-center gap-2"><ArrowLeftRight size={14}/>Transfer</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+// ---- ATTENDANCE ----
+function AttendanceManagement({ currentUser }) {
+  const [employees] = useState(Storage.getEmployees());
+  const [companies] = useState(Storage.getCompanies());
+  const [tab, setTab] = useState('daily');
+  const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split('T')[0]);
+  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth()+1);
+  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
+  const [selectedBranch, setSelectedBranch] = useState(currentUser.branchId||'');
+  const [attendanceLogs, setAttendanceLogs] = useState(Storage.getAttendanceLogs());
+  const [monthlyData, setMonthlyData] = useState(Storage.getMonthlyAttendance());
+  const [toast, setToast] = useState(null);
+
+  const myEmps = useMemo(() => {
+    let list = currentUser.role==='BRANCH' ? employees.filter(e=>e.branch===currentUser.branchId) : employees;
+    if (selectedBranch) list = list.filter(e=>e.branch===selectedBranch);
+    return list.filter(e=>e.status==='ACTIVE');
+  }, [employees, selectedBranch, currentUser]);
+
+  const dailyLogs = useMemo(() => {
+    const logs = {};
+    attendanceLogs.filter(l=>l.date===selectedDate).forEach(l=>{ logs[l.employeeId] = l; });
+    return logs;
+  }, [attendanceLogs, selectedDate]);
+
+  const markAttendance = async (empId, status) => {
+    const existing = attendanceLogs.find(l=>l.date===selectedDate && l.employeeId===empId);
+    const log = { id: existing?.id||`att_${empId}_${selectedDate}`, employeeId: empId, date: selectedDate, status, markedAt: new Date().toISOString() };
+    const logs = attendanceLogs.filter(l=>!(l.date===selectedDate && l.employeeId===empId));
+    logs.push(log);
+    Storage.setAttendanceLogs(logs);
+    setAttendanceLogs(logs);
+  };
+
+  const markAll = (status) => {
+    const logs = [...attendanceLogs.filter(l=>l.date!==selectedDate)];
+    myEmps.forEach(emp => {
+      logs.push({ id:`att_${emp.id}_${selectedDate}`, employeeId: emp.id, date: selectedDate, status, markedAt: new Date().toISOString() });
+    });
+    Storage.setAttendanceLogs(logs);
+    setAttendanceLogs(logs);
+    setToast({msg:`All marked as ${status}`});
+  };
+
+  const saveMonthlyAttendance = async (empId, days) => {
+    const id = `ma_${empId}_${selectedMonth}_${selectedYear}`;
+    const summary = { id, employeeId: empId, month: selectedMonth, year: selectedYear, workingDays: Number(days) };
+    await Storage.saveMonthlyAttendance(summary);
+    setMonthlyData(Storage.getMonthlyAttendance());
+    setToast({msg:'Working days updated'});
+  };
+
+  const getMonthlyDays = (empId) => {
+    const rec = monthlyData.find(m=>m.employeeId===empId && m.month==selectedMonth && m.year==selectedYear);
+    return rec?.workingDays ?? 30;
+  };
+
+  const years = [2023,2024,2025,2026];
+
+  return (
+    <div className="space-y-4 animate-fade-in">
+      {toast && <Toast message={toast.msg} type={toast.type} onClose={()=>setToast(null)}/>}
+      <div><h1 className="text-2xl font-bold text-white">Attendance Management</h1></div>
+      <div className="flex gap-2 border-b border-slate-700 pb-4">
+        <button onClick={()=>setTab('daily')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab==='daily'?'bg-teal-600 text-white':'bg-slate-800 text-slate-400 hover:text-white'}`}>Daily Attendance</button>
+        <button onClick={()=>setTab('monthly')} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${tab==='monthly'?'bg-teal-600 text-white':'bg-slate-800 text-slate-400 hover:text-white'}`}>Monthly Working Days</button>
+      </div>
+      {tab === 'daily' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-3 items-center">
+            <input type="date" value={selectedDate} onChange={e=>setSelectedDate(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500"/>
+            {currentUser.role!=='BRANCH' && (
+              <select value={selectedBranch} onChange={e=>setSelectedBranch(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500">
+                <option value="">All Branches</option>
+                {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+            <div className="flex gap-2 ml-auto">
+              <button onClick={()=>markAll('PRESENT')} className="px-3 py-2 bg-green-700 hover:bg-green-600 text-white rounded-lg text-xs font-medium">Mark All Present</button>
+              <button onClick={()=>markAll('ABSENT')} className="px-3 py-2 bg-red-700 hover:bg-red-600 text-white rounded-lg text-xs font-medium">Mark All Absent</button>
+            </div>
+          </div>
+          <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-slate-700 bg-slate-900">
+                <th className="text-left p-3 text-slate-400 font-medium">Employee</th>
+                <th className="text-left p-3 text-slate-400 font-medium">Branch</th>
+                <th className="text-center p-3 text-slate-400 font-medium">Status</th>
+              </tr></thead>
+              <tbody>
+                {myEmps.length === 0 ? (
+                  <tr><td colSpan={3} className="text-center py-12 text-slate-500"><CalendarDays size={40} className="mx-auto mb-2 opacity-30"/><p>No employees</p></td></tr>
+                ) : myEmps.map(emp => {
+                  const log = dailyLogs[emp.id];
+                  const status = log?.status || '';
+                  return (
+                    <tr key={emp.id} className="border-b border-slate-700/50 hover:bg-slate-700/20">
+                      <td className="p-3">
+                        <div className="flex items-center gap-2">
+                          <div className="w-7 h-7 bg-teal-700 rounded-full flex items-center justify-center text-white text-xs font-bold">{emp.name?.charAt(0)}</div>
+                          <span className="text-white">{emp.name}</span>
+                        </div>
+                      </td>
+                      <td className="p-3 text-slate-400">{companies.find(c=>c.id===emp.branch)?.name||'N/A'}</td>
+                      <td className="p-3">
+                        <div className="flex justify-center gap-2">
+                          {['PRESENT','ABSENT','HALF_DAY','HOLIDAY','LOP'].map(s => (
+                            <button key={s} onClick={()=>markAttendance(emp.id,s)} className={`px-2 py-1 rounded text-xs font-medium transition-colors ${status===s ? (s==='PRESENT'?'bg-green-600 text-white':s==='ABSENT'?'bg-red-600 text-white':s==='HALF_DAY'?'bg-amber-600 text-white':s==='HOLIDAY'?'bg-blue-600 text-white':'bg-orange-600 text-white') : 'bg-slate-700 text-slate-400 hover:text-white'}`}>{s.replace('_',' ')}</button>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {tab === 'monthly' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap gap-3 items-center">
+            <select value={selectedMonth} onChange={e=>setSelectedMonth(Number(e.target.value))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500">
+              {MONTHS.map((m,i)=><option key={m} value={i+1}>{m}</option>)}
+            </select>
+            <select value={selectedYear} onChange={e=>setSelectedYear(Number(e.target.value))} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500">
+              {years.map(y=><option key={y} value={y}>{y}</option>)}
+            </select>
+            {currentUser.role!=='BRANCH' && (
+              <select value={selectedBranch} onChange={e=>setSelectedBranch(e.target.value)} className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white text-sm focus:outline-none focus:border-teal-500">
+                <option value="">All Branches</option>
+                {companies.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+          </div>
+          <div className="bg-slate-800 rounded-xl border border-slate-700 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead><tr className="border-b border-slate-700 bg-slate-900">
+                <th className="text-left p-3 text-slate-400 font-medium">Employee</th>
+                <th className="text-left p-3 text-slate-400 font-medium">Branch</th>
+                <th className="text-center p-3 text-slate-400 font-medium">Working Days (out of 30)</th>
+                <th className="text-center p-3 text-slate-400 font-medium">LOP Days</th>
+              </tr></thead>
+              <tbody>
+                {myEmps.map(emp => {
+                  const days = getMonthlyDays(emp.id);
+                  return (
+                    <tr key={emp.id} className="border-b border-slate-700/50 hover:bg-slate-700/20">
+                      <td className="p-3 text-white">{emp.name}</td>
+                      <td className="p-3 text-slate-400">{companies.find(c=>c.id===emp.branch)?.name||'N/A'}</td>
+                      <td className="p-3">
+                        <div className="flex justify-center items-center gap-2">
+                          <input type="number" min={0} max={30} value={days} onChange={e=>saveMonthlyAttendance(emp.id, e.target.value)} className="w-16 bg-slate-700 border border-slate-600 rounded px-2 py-1 text-white text-center text-sm focus:outline-none focus:border-teal-500"/>
+                        </div>
+                      </td>
+                      <td className="p-3 text-center text-red-400">{30-days}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

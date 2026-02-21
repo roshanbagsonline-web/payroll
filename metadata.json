@@ -1,0 +1,5 @@
+{
+  "name": "Payroll Manager",
+  "description": "A comprehensive payroll management system featuring employee management, automated salary slip generation, EPF/ESI calculation, salary advances, and AI-powered payroll insights.",
+  "requestFramePermissions": []
+}
